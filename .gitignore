@@ -1,0 +1,49 @@
+# Binaires Go
+/bin/
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage.*
+
+# Dépendances vendorisées
+vendor/
+
+# Espace de travail Go
+go.work
+go.work.sum
+
+# Python (contrôleur)
+__pycache__/
+*.pyc
+.venv/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+crash.log
+
+# Secrets : jamais en clair
+*.pem
+*.key
+age.agekey
+.env
+kubeconfig*
+
+# Éditeurs et systèmes
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Rapport LaTeX : fichiers intermédiaires
+*.aux
+*.log
+*.toc
+*.fdb_latexmk
+*.fls
+*.synctex.gz

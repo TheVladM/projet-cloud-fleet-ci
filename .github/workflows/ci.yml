@@ -1,0 +1,63 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Droits minimaux par défaut. Seul le job de publication obtient l'écriture des paquets.
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests unitaires et tests de temps
+    runs-on: ubuntu-24.04
+    steps:
+      # Action épinglée par empreinte de commit complète (v7.0.1), jamais par étiquette.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: go vet et go test
+        run: |
+          docker run --rm -v "$PWD/app/edge-agent:/src" -w /src golang:1.27-alpine \
+            sh -c "go vet ./... && go test -v -count=1 ./..."
+
+  image:
+    name: Build amd64 et arm64 (${{ matrix.variante }})
+    needs: tests
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        # "stable" est la version normale. Les autres sont les versions
+        # volontairement défaillantes utilisées pour la démonstration du rollback.
+        variante: [stable, erreur, lente, gourmande, crash]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Connexion au registre GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build et publication
+        env:
+          VARIANTE: ${{ matrix.variante }}
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/edge-agent"
+          if [ "$VARIANTE" = "stable" ]; then
+            FAULT=""
+            TAG="${GITHUB_SHA}"
+          else
+            FAULT="$VARIANTE"
+            TAG="${GITHUB_SHA}-${VARIANTE}"
+          fi
+          docker buildx create --use --name fleetci
+          docker buildx build \
+            --platform linux/amd64,linux/arm64 \
+            --build-arg VERSION="${TAG}" \
+            --build-arg FAULT="${FAULT}" \
+            --tag "${IMAGE}:${TAG}" \
+            --push \
+            app/edge-agent
+          echo "Image publiée : ${IMAGE}:${TAG}" >> "$GITHUB_STEP_SUMMARY"
